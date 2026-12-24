@@ -68,8 +68,8 @@ If you used earlier versions of these scripts:
   objects of the bucket after the given days. The script also removed all other
   lifecycle rules of the bucket. It now keeps them, and stops when it cannot read
   them completely or when they contain characters other than ASCII. For the same
-  reason, it refuses such a prefix. In Windows PowerShell 5.1, it no longer reports success
-  without setting the rule. Use PowerShell 7.3 or later
+  reason, it refuses such a prefix. In Windows PowerShell 5.1, it no longer
+  reports success without setting the rule. Use PowerShell 7.3 or later
 - `az-ps-create-dns-security-policy.ps1` deleted an existing diagnostic setting
   of the policy and then failed to create its own. It now never deletes a setting
 - The scripts in `vsphere-cli/` no longer change the certificate setting of the
