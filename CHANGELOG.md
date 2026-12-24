@@ -11,6 +11,55 @@ Full release history is available at the
 
 ## [Unreleased]
 
+### Please check
+
+If you used earlier versions of these scripts:
+
+- **S3 lifecycle rules:** check every bucket for which
+  `aws-cli-set-s3-lifecycle-policy.ps1` ran, with
+  `aws s3api get-bucket-lifecycle-configuration --bucket <name>`. A rule
+  `XOAP-LifecycleRule-<date>` with an empty prefix deletes all objects of the
+  bucket after the given days. Other lifecycle rules that the bucket had before
+  are missing and need to be created again
+- **vSphere certificate check:** every script in `vsphere-cli/` that connects to
+  a vCenter turned the certificate check of PowerCLI off permanently for the
+  Windows user. This also applies to other PowerCLI scripts. To undo it, run once
+  as the same user:
+  `Set-PowerCLIConfiguration -InvalidCertificateAction Unset -Scope User -Confirm:$false`
+- **DNS security policies:** check the diagnostic settings of every policy for
+  which `az-ps-create-dns-security-policy.ps1` ran. Settings that existed before
+  can be missing, and the log of the policy may not be stored anywhere. Run the
+  new version of the script, and create your other settings again
+
+### Breaking changes
+
+- `aws-ps-workspaces-bulk-delete.ps1`: `-DirectoryId` needs `-UserNamePattern` or
+  the new switch `-AllWorkSpaces`. The pattern needs a letter or digit outside of
+  `[...]`, so an empty value, `*` and `[a-z]*` are refused
+- `aws-cli-set-s3-lifecycle-policy.ps1`: `-Prefix` with a value or the new switch
+  `-AllObjects` is required. The script asks before the change, and needs the new
+  switch `-Force` when nobody can answer, for example in a scheduled job. It also
+  needs the permission `s3:GetLifecycleConfiguration`
+- The scripts in `vsphere-cli/` check the certificate of the vCenter. They do not
+  connect when it is not valid, for example self-signed. Trust the certificate on
+  the computer, or use the new switch `-SkipCertificateCheck` in a lab
+- `az-ps-create-dns-security-policy.ps1` ends with an error when it cannot set up
+  the diagnostic settings. Before, it only showed a warning
+
+### Fixed
+
+- `aws-ps-workspaces-bulk-delete.ps1`: an empty `-UserNamePattern`, for example
+  from an empty variable, selected every WorkSpace of the directory for deletion
+- `aws-cli-set-s3-lifecycle-policy.ps1`: without `-Prefix`, the rule deleted all
+  objects of the bucket after the given days. The script also removed all other
+  lifecycle rules of the bucket. It now keeps them, and stops when it cannot read
+  them completely. In Windows PowerShell 5.1, it no longer reports success
+  without setting the rule. Use PowerShell 7.3 or later
+- `az-ps-create-dns-security-policy.ps1` deleted an existing diagnostic setting
+  of the policy and then failed to create its own. It now never deletes a setting
+- The scripts in `vsphere-cli/` no longer change the certificate setting of the
+  Windows user. They change it only for the session, and set it back at the end
+
 ### Added
 
 - `azure-cli/aks/` — AKS scripts: create cluster, scale node pool, get
