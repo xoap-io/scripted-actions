@@ -20,7 +20,9 @@ If you used earlier versions of these scripts:
   `aws s3api get-bucket-lifecycle-configuration --bucket <name>`. A rule
   `XOAP-LifecycleRule-<date>` with an empty prefix deletes all objects of the
   bucket after the given days. Other lifecycle rules that the bucket had before
-  are missing and need to be created again
+  are missing and need to be created again. Make both corrections in the AWS
+  console, or write all rules of the bucket back together:
+  `put-bucket-lifecycle-configuration` replaces all existing rules
 - **vSphere certificate check:** every script in `vsphere-cli/` that connects to
   a vCenter turned the certificate check of PowerCLI off permanently for the
   Windows user. This also applies to other PowerCLI scripts. To undo it, run once
@@ -30,6 +32,8 @@ If you used earlier versions of these scripts:
   which `az-ps-create-dns-security-policy.ps1` ran. Settings that existed before
   can be missing, and the log of the policy may not be stored anywhere. Run the
   new version of the script, and create your other settings again
+- **Scheduled jobs with `az-ps-terminate-vms.ps1`:** jobs that select all VMs of
+  a subscription need the new switch `-AllVMs`, see below
 
 ### Breaking changes
 
@@ -46,14 +50,25 @@ If you used earlier versions of these scripts:
 - `az-ps-create-dns-security-policy.ps1` ends with an error when it cannot set up
   the diagnostic settings. Before, it only showed a warning
 
+- `az-ps-terminate-vms.ps1` needs `-ResourceGroupName`, `-VMNamePattern` or the
+  new switch `-AllVMs`, to stop and to delete VMs. The pattern needs a letter or
+  digit outside of `[...]`, so an empty value, `*` and `[a-z]*` are refused, also
+  together with a resource group
+
 ### Fixed
 
 - `aws-ps-workspaces-bulk-delete.ps1`: an empty `-UserNamePattern`, for example
-  from an empty variable, selected every WorkSpace of the directory for deletion
+  from an empty variable, selected every WorkSpace of the directory for deletion.
+  The script lists them, and AWS Tools for PowerShell asks for each one, unless
+  these questions are turned off
+- `az-ps-terminate-vms.ps1`: without a resource group and a name pattern, or with
+  an empty variable in the pattern, the script selected all running VMs of the
+  subscription. With `-DeleteVMs -Force`, it deleted them without a question
 - `aws-cli-set-s3-lifecycle-policy.ps1`: without `-Prefix`, the rule deleted all
   objects of the bucket after the given days. The script also removed all other
   lifecycle rules of the bucket. It now keeps them, and stops when it cannot read
-  them completely. In Windows PowerShell 5.1, it no longer reports success
+  them completely or when they contain characters other than ASCII. For the same
+  reason, it refuses such a prefix. In Windows PowerShell 5.1, it no longer reports success
   without setting the rule. Use PowerShell 7.3 or later
 - `az-ps-create-dns-security-policy.ps1` deleted an existing diagnostic setting
   of the policy and then failed to create its own. It now never deletes a setting

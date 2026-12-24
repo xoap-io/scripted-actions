@@ -255,7 +255,7 @@ Scripts require appropriate vSphere permissions based on operations:
 - For production, trust the root certificate of the vCenter on the computer that
   runs the script
 - For a lab, `-SkipCertificateCheck` turns the check off for the session. The
-  scripts do not change the PowerCLI settings of the Windows user
+  scripts do not change the certificate setting of the Windows user
 - Earlier versions turned the check off permanently for the Windows user. To undo
   this, run once as the same user:
   `Set-PowerCLIConfiguration -InvalidCertificateAction Unset -Scope User -Confirm:$false`
