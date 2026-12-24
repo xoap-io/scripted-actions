@@ -53,11 +53,14 @@ This directory contains PowerShell scripts for XOAP-specific operations across m
 ### Azure VM Termination
 
 ```powershell
-# Terminate Azure VMs
-.\az-ps-terminate-vms.ps1 -ResourceGroupName "XOAP-Test-RG" -VMNames "TestVM01","TestVM02"
+# Stop the running VMs of a resource group whose names start with TestVM
+.\az-ps-terminate-vms.ps1 -ResourceGroupName "XOAP-Test-RG" -VMNamePattern "TestVM*"
 
-# Terminate all VMs in resource group
-.\az-ps-terminate-vms.ps1 -ResourceGroupName "XOAP-Test-RG" -All
+# Stop all running VMs of a resource group
+.\az-ps-terminate-vms.ps1 -ResourceGroupName "XOAP-Test-RG"
+
+# Show all running VMs of the subscription, without changing them
+.\az-ps-terminate-vms.ps1 -AllVMs -WhatIf
 ```
 
 ### Azure Image Cleanup
