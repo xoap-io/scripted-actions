@@ -15,6 +15,12 @@ Full release history is available at the
 
 If you used earlier versions of these scripts:
 
+- **Azure images:** check that the images of your VM scale sets still exist.
+  `Remove-UnusedImages.ps1` did not check scale sets, and deleted their images,
+  too. Without its image, a scale set cannot create new instances
+- **Azure VMs:** look for disks and network interfaces that belong to no VM.
+  `az-ps-delete-running-vms.ps1` left them behind when a VM had a public IP or
+  another step failed, and still ended without an error. They can cost money
 - **S3 lifecycle rules:** check every bucket for which
   `aws-cli-set-s3-lifecycle-policy.ps1` ran, with
   `aws s3api get-bucket-lifecycle-configuration --bucket <name>`. A rule
@@ -37,6 +43,16 @@ If you used earlier versions of these scripts:
 
 ### Breaking changes
 
+- `az-ps-delete-running-vms.ps1`: `-ResourceGroup` is required and takes one exact
+  name. `-NameFilter` needs a letter or digit outside of `[...]`; leave it out to
+  delete all VMs of the group. The script asks before it deletes, and needs the
+  new switch `-Force` when nobody can answer, for example in a scheduled job. It
+  keeps public IPs and network security groups, and ends with an error when a VM
+  could not be deleted completely
+- `Remove-UnusedImages.ps1` needs `-ResourceGroup` with one exact name, or the new
+  switch `-AllImages` for the whole subscription. Only `-DryRun` works without
+  them. The script asks before it deletes, and needs the new switch `-Force` when
+  nobody can answer. The account must be able to read VMs and VM scale sets
 - `aws-ps-workspaces-bulk-delete.ps1`: `-DirectoryId` needs `-UserNamePattern` or
   the new switch `-AllWorkSpaces`. The pattern needs a letter or digit outside of
   `[...]`, so an empty value, `*` and `[a-z]*` are refused
@@ -56,6 +72,15 @@ If you used earlier versions of these scripts:
 
 ### Fixed
 
+- `az-ps-delete-running-vms.ps1`: without parameters, or with an empty variable,
+  the script deleted every VM of the subscription, also stopped ones, with disks,
+  network interfaces and tagged snapshots, without a question. When a disk or
+  network interface was in another resource group than its VM, the script could
+  delete a different one with the same name
+- `Remove-UnusedImages.ps1`: without parameters, or with an empty variable, the
+  script deleted every managed image of the subscription that no VM used, without
+  a question. When it could not read the VMs, it treated all images as unused. It
+  also deleted images that VM scale sets use
 - `aws-ps-workspaces-bulk-delete.ps1`: an empty `-UserNamePattern`, for example
   from an empty variable, selected every WorkSpace of the directory for deletion.
   The script lists them, and AWS Tools for PowerShell asks for each one, unless
