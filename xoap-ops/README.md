@@ -14,8 +14,10 @@ This directory contains PowerShell scripts for XOAP-specific operations across m
 
 ### Multi-Cloud VM Termination
 
-- **aws-cli-terminate-vms.ps1** - Terminate AWS EC2 instances (CLI)
-- **aws-ps-terminate-vms.ps1** - Terminate AWS EC2 instances (PowerShell)
+- **aws-cli-terminate-vms.ps1** - Terminate **all** AWS EC2 instances of a
+  region (CLI)
+- **aws-ps-terminate-vms.ps1** - Terminate **all** AWS EC2 instances of a
+  region (PowerShell)
 - **az-ps-terminate-vms.ps1** - Terminate Azure VMs
 - **gce-ps-stop-vms.ps1** - Stop Google Cloud VMs
 - **gce-cli-stop-vms.ps1** - Bulk stop all running GCE instances in a
@@ -36,18 +38,15 @@ This directory contains PowerShell scripts for XOAP-specific operations across m
 ### AWS VM Termination (CLI)
 
 ```powershell
-# Terminate specific EC2 instances
-.\aws-cli-terminate-vms.ps1 -InstanceIds "i-1234567890abcdef0","i-0987654321fedcba0" -Region "us-east-1"
-
-# Terminate instances by tag
-.\aws-cli-terminate-vms.ps1 -TagKey "Environment" -TagValue "Test" -Region "us-east-1"
+# Show what would be terminated: the script targets all instances of the region
+.\aws-cli-terminate-vms.ps1 -Region "us-east-1" -WhatIf
 ```
 
 ### AWS VM Termination (PowerShell)
 
 ```powershell
-# Using AWS.Tools PowerShell module
-.\aws-ps-terminate-vms.ps1 -InstanceIds "i-1234567890abcdef0","i-0987654321fedcba0" -Region "us-east-1"
+# Show what would be terminated: the script targets all instances of the region
+.\aws-ps-terminate-vms.ps1 -Region "us-east-1" -WhatIf
 ```
 
 ### Azure VM Termination

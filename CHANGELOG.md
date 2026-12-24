@@ -49,7 +49,6 @@ If you used earlier versions of these scripts:
   the computer, or use the new switch `-SkipCertificateCheck` in a lab
 - `az-ps-create-dns-security-policy.ps1` ends with an error when it cannot set up
   the diagnostic settings. Before, it only showed a warning
-
 - `az-ps-terminate-vms.ps1` needs `-ResourceGroupName`, `-VMNamePattern` or the
   new switch `-AllVMs`, to stop and to delete VMs. The pattern needs a letter or
   digit outside of `[...]`, so an empty value, `*` and `[a-z]*` are refused, also
