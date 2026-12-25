@@ -41,6 +41,7 @@
 
 #>
 
+[CmdletBinding()]
 param (
     [switch]$DryRun,
     [string]$ResourceGroup,

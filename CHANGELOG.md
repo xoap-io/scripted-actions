@@ -52,7 +52,9 @@ If you used earlier versions of these scripts:
 - `Remove-UnusedImages.ps1` needs `-ResourceGroup` with one exact name, or the new
   switch `-AllImages` for the whole subscription. Only `-DryRun` works without
   them. The script asks before it deletes, and needs the new switch `-Force` when
-  nobody can answer. The account must be able to read VMs and VM scale sets
+  nobody can answer. The account must be able to read VMs and VM scale sets. It
+  now refuses unknown parameters. Before, `-WhatIf` was ignored without a message
+  and the images were deleted
 - `aws-ps-workspaces-bulk-delete.ps1`: `-DirectoryId` needs `-UserNamePattern` or
   the new switch `-AllWorkSpaces`. The pattern needs a letter or digit outside of
   `[...]`, so an empty value, `*` and `[a-z]*` are refused
