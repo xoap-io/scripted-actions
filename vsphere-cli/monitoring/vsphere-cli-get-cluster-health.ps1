@@ -13,6 +13,10 @@
 .PARAMETER Server
     The vCenter Server FQDN or IP address.
 
+.PARAMETER SkipCertificateCheck
+    Connect even if the certificate of the vCenter is not valid, for example self-signed. Applies to
+    this session only.
+
 .PARAMETER Credential
     PSCredential object for authenticating to vCenter.
 
@@ -59,6 +63,9 @@ param(
     [ValidateNotNullOrEmpty()]
     [string]$Server,
 
+    [Parameter(Mandatory = $false, HelpMessage = "Connect even if the certificate of the vCenter is not valid. Applies to this session only.")]
+    [switch]$SkipCertificateCheck,
+
     [Parameter(Mandatory = $true, HelpMessage = "PSCredential object for authenticating to vCenter.")]
     [ValidateNotNull()]
     [System.Management.Automation.PSCredential]$Credential,
@@ -82,7 +89,13 @@ try {
         throw "VMware.PowerCLI module is not installed. Install it with: Install-Module -Name VMware.PowerCLI"
     }
     Import-Module VMware.PowerCLI -ErrorAction Stop
-    Set-PowerCLIConfiguration -InvalidCertificateAction Ignore -Confirm:$false -Scope User | Out-Null
+    # Changes the certificate check for this session only. The finally block sets it back.
+    $script:previousCertificateAction = "$((Get-PowerCLIConfiguration -Scope Session).InvalidCertificateAction)"
+    if (-not $script:previousCertificateAction) { $script:previousCertificateAction = 'Unset' }
+    # Set the value in both cases, because an older setting of the user can turn the check off
+    $certificateAction = if ($SkipCertificateCheck) { 'Ignore' } else { 'Fail' }
+    Set-PowerCLIConfiguration -InvalidCertificateAction $certificateAction -Scope Session -Confirm:$false | Out-Null
+    if (-not $SkipCertificateCheck) { Write-Host "[INFO] The certificate of the vCenter is checked. If it is self-signed, trust it on this computer or use -SkipCertificateCheck." -ForegroundColor Yellow }
     Set-PowerCLIConfiguration -ParticipateInCEIP $false -Confirm:$false -Scope User | Out-Null
 
     # Connect
@@ -164,6 +177,9 @@ catch {
     exit 1
 }
 finally {
+    if ($script:previousCertificateAction) {
+        Set-PowerCLIConfiguration -InvalidCertificateAction $script:previousCertificateAction -Scope Session -Confirm:$false -ErrorAction Continue | Out-Null
+    }
     if ($global:DefaultVIServers) {
         Disconnect-VIServer -Server * -Confirm:$false -Force -ErrorAction SilentlyContinue
     }

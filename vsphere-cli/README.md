@@ -250,9 +250,15 @@ Scripts require appropriate vSphere permissions based on operations:
 
 ### Certificate Handling
 
-- PowerCLI certificate warnings disabled for lab environments
-- Production environments should use proper SSL certificates
-- Scripts can be modified to enforce certificate validation
+- The scripts check the certificate of the vCenter. They do not connect when it
+  is not valid, for example self-signed
+- For production, trust the root certificate of the vCenter on the computer that
+  runs the script
+- For a lab, `-SkipCertificateCheck` turns the check off for the session. The
+  scripts do not change the certificate setting of the Windows user
+- Earlier versions turned the check off permanently for the Windows user. To undo
+  this, run once as the same user:
+  `Set-PowerCLIConfiguration -InvalidCertificateAction Unset -Scope User -Confirm:$false`
 
 ### Permissions
 

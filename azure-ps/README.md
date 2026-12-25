@@ -158,10 +158,16 @@ catch {
 ### Cleanup Operations
 
 ```powershell
-# Delete all running VMs in resource group
+# Delete the VMs of a resource group whose names start with "test", also stopped ones.
+# The script lists them and asks first. For unattended runs, add -Force.
 .\az-ps-delete-running-vms.ps1 `
-  -ResourceGroupName "MyRG" `
-  -Force
+  -ResourceGroup "MyRG" `
+  -NameFilter "test*"
+
+# Show which managed images of a resource group no VM or scale set uses
+.\Remove-UnusedImages.ps1 `
+  -ResourceGroup "MyRG" `
+  -DryRun
 ```
 
 ## Security Considerations
