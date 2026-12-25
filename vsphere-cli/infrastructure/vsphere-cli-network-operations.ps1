@@ -11,6 +11,10 @@
 .PARAMETER VCenterServer
     The vCenter Server FQDN or IP address to connect to.
 
+.PARAMETER SkipCertificateCheck
+    Connect even if the certificate of the vCenter is not valid, for example self-signed. Applies to
+    this session only.
+
 .PARAMETER Operation
     The network operation to perform.
 
@@ -92,6 +96,9 @@ param (
     [ValidateNotNullOrEmpty()]
     [string]$VCenterServer,
 
+    [Parameter(Mandatory = $false, HelpMessage = "Connect even if the certificate of the vCenter is not valid. Applies to this session only.")]
+    [switch]$SkipCertificateCheck,
+
     [Parameter(Mandatory = $true, HelpMessage = "The network operation to perform (e.g. CreatePortGroup, CreateStandardSwitch, Report, NetworkHealth).")]
     [ValidateSet("CreatePortGroup", "DeletePortGroup", "CreateStandardSwitch", "DeleteStandardSwitch",
                  "CreateDistributedSwitch", "DeleteDistributedSwitch", "ConfigureUplinkTeaming",
@@ -169,8 +176,13 @@ function Test-PowerCLIInstallation {
         # Import the module
         Import-Module VMware.PowerCLI -Force
 
-        # Disable certificate warnings for lab environments
-        Set-PowerCLIConfiguration -InvalidCertificateAction Ignore -Confirm:$false -Scope User | Out-Null
+        # Changes the certificate check for this session only. The finally block sets it back.
+        $script:previousCertificateAction = "$((Get-PowerCLIConfiguration -Scope Session).InvalidCertificateAction)"
+        if (-not $script:previousCertificateAction) { $script:previousCertificateAction = 'Unset' }
+        # Set the value in both cases, because an older setting of the user can turn the check off
+        $certificateAction = if ($SkipCertificateCheck) { 'Ignore' } else { 'Fail' }
+        Set-PowerCLIConfiguration -InvalidCertificateAction $certificateAction -Scope Session -Confirm:$false | Out-Null
+        if (-not $SkipCertificateCheck) { Write-Host "[INFO] The certificate of the vCenter is checked. If it is self-signed, trust it on this computer or use -SkipCertificateCheck." -ForegroundColor Yellow }
         Set-PowerCLIConfiguration -ParticipateInCEIP $false -Confirm:$false -Scope User | Out-Null
 
         return $true
@@ -984,6 +996,9 @@ catch {
     exit 1
 }
 finally {
+    if ($script:previousCertificateAction) {
+        Set-PowerCLIConfiguration -InvalidCertificateAction $script:previousCertificateAction -Scope Session -Confirm:$false -ErrorAction Continue | Out-Null
+    }
     Write-Host "`n🏁 Script execution completed" -ForegroundColor Green
     # Disconnect from vCenter if connected
     if ($global:DefaultVIServers) {
