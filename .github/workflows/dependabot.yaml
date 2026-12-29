@@ -1,27 +1,34 @@
 ---
-name: Dependabot Pull Request Approve and Merge
-on: pull_request_target
+name: Dependabot update summary
+# Workflows do not approve or merge pull requests here. A person decides on every update.
+on: pull_request
 permissions:
-  pull-requests: write
-  contents: write
+  contents: read
+  pull-requests: read
 jobs:
   dependabot:
     runs-on: ubuntu-latest
-    if: ${{ github.actor == 'dependabot[bot]' }}
+    if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
     steps:
       - name: Dependabot metadata
-        id: dependabot-metadata
-        uses: dependabot/fetch-metadata@v1.6.0
+        id: metadata
+        uses: dependabot/fetch-metadata@v3.1.0
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Approve a PR
-        run: gh pr review --approve "$PR_URL"
+      - name: Summarize the update
         env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Enable auto-merge for Dependabot PRs
-        if: ${{ steps.dependabot-metadata.outputs.update-type != 'version-update:semver-major' }}
-        run: gh pr merge --auto --squash "$PR_URL"
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NAMES: ${{ steps.metadata.outputs.dependency-names }}
+          OLD_VERSION: ${{ steps.metadata.outputs.previous-version }}
+          NEW_VERSION: ${{ steps.metadata.outputs.new-version }}
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
+        run: |
+          {
+            echo "## Dependabot update"
+            echo ""
+            echo "- Dependency: ${NAMES}"
+            echo "- Version: ${OLD_VERSION:-unknown} to ${NEW_VERSION:-unknown}"
+            echo "- Type: ${UPDATE_TYPE:-unknown}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$UPDATE_TYPE" = "version-update:semver-major" ]; then
+            echo "::warning::Major update of ${NAMES}. Check the release notes for breaking changes."
+          fi
