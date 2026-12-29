@@ -6,6 +6,7 @@
     This script discovers and stops or deletes all running Azure Virtual Machines in a
     specified resource group or across an entire subscription. Optionally removes
     associated managed disks, NICs, public IPs, NSGs, and resource groups.
+    All running VMs of a subscription are selected only with -AllVMs.
     Writes a detailed log file recording every resource that was removed.
     Includes post-operation verification to confirm no targeted VMs remain running.
 
@@ -16,11 +17,17 @@
     Azure Subscription ID to target. If not specified, the current Az context is used.
 
 .PARAMETER ResourceGroupName
-    Name of the Azure Resource Group to target. If not specified, all resource groups
-    in the subscription are checked.
+    Name of the Azure Resource Group to target. Without VMNamePattern, all running VMs of the
+    group are selected. If not specified, all resource groups in the subscription are checked;
+    this needs VMNamePattern or AllVMs.
 
 .PARAMETER VMNamePattern
-    Wildcard pattern to match VM names. Defaults to '*' (all VMs).
+    Wildcard pattern to match VM names, for example dev-*. It needs at least one letter or digit
+    outside of [...]. Empty values, * and [a-z]* are refused.
+
+.PARAMETER AllVMs
+    Select all running VMs of the subscription, or of the resource group with ResourceGroupName.
+    Cannot be combined with VMNamePattern.
 
 .PARAMETER WhatIf
     Show what VMs would be actioned without making any changes.
@@ -50,7 +57,7 @@
     Include already-deallocated VMs in the console output for reference.
 
 .EXAMPLE
-    .\az-ps-terminate-vms.ps1 -WhatIf
+    .\az-ps-terminate-vms.ps1 -AllVMs -WhatIf
     Shows all running VMs in the current subscription without making changes.
 
 .EXAMPLE
@@ -58,7 +65,7 @@
     Deallocates all running VMs in the rg-dev resource group without confirmation.
 
 .EXAMPLE
-    .\az-ps-terminate-vms.ps1 -SubscriptionId "12345678-0000-0000-0000-000000000000" -DeleteVMs -DeleteDisks -DeleteNICs -DeleteIPs -Force
+    .\az-ps-terminate-vms.ps1 -SubscriptionId "12345678-0000-0000-0000-000000000000" -AllVMs -DeleteVMs -DeleteDisks -DeleteNICs -DeleteIPs -Force
     Permanently deletes all VMs and associated resources in the specified subscription.
 
 .EXAMPLE
@@ -96,6 +103,9 @@ param(
 
     [Parameter(HelpMessage = "Wildcard pattern to match VM names")]
     [string]$VMNamePattern = '*',
+
+    [Parameter(HelpMessage = "Select all running VMs of the subscription or resource group")]
+    [switch]$AllVMs,
 
     [Parameter(HelpMessage = "Show what VMs would be actioned without making changes")]
     [switch]$WhatIf,
@@ -146,6 +156,20 @@ try {
     Write-Log '===== Azure VM Termination Script Started =====' -Level INFO -Color Blue
     Write-Log "Log file: $(Resolve-Path $LogFile -ErrorAction SilentlyContinue)$LogFile" -Level INFO -Color Cyan
 
+    # An empty variable or a forgotten parameter must never select the whole subscription
+    if ($PSBoundParameters.ContainsKey('VMNamePattern')) {
+        if ($AllVMs) { throw "Use either -VMNamePattern or -AllVMs." }
+        # Without escaped characters and [...] groups, a letter or digit must be left. Invisible characters
+        # do not count, because PowerShell 7 ignores them.
+        $literal = $VMNamePattern -replace '`.' -replace '\[.[^\]]*\]' -replace '[^\p{L}\p{N}]'
+        if ([string]::Compare($literal, '', [StringComparison]::InvariantCulture) -eq 0) {
+            throw "-VMNamePattern '$VMNamePattern' can select every VM, because it contains no letter or digit outside of [...]. To select all VMs, use -AllVMs."
+        }
+    }
+    elseif (-not $ResourceGroupName -and -not $AllVMs) {
+        throw "Use -ResourceGroupName or -VMNamePattern to select VMs, or -AllVMs for all VMs of the subscription."
+    }
+
     # Verify Az module
     if (-not (Get-Module -ListAvailable -Name Az.Compute)) {
         throw "Az.Compute module not found. Install with: Install-Module -Name Az"
@@ -171,10 +195,10 @@ try {
     $getParams = @{ Status = $true }
     if ($ResourceGroupName) { $getParams['ResourceGroupName'] = $ResourceGroupName }
 
-    $allVMs = @(Get-AzVM @getParams)
-    $filteredVMs = @($allVMs | Where-Object { $_.Name -like $VMNamePattern })
+    $scopeVMs = @(Get-AzVM @getParams)
+    $filteredVMs = @($scopeVMs | Where-Object { $_.Name -like $VMNamePattern })
 
-    Write-Log "Discovered $($allVMs.Count) total VM(s); $($filteredVMs.Count) match pattern '$VMNamePattern'" -Level INFO -Color Cyan
+    Write-Log "Discovered $($scopeVMs.Count) total VM(s); $($filteredVMs.Count) match pattern '$VMNamePattern'" -Level INFO -Color Cyan
 
     if ($filteredVMs.Count -eq 0) {
         Write-Log "ℹ️ No virtual machines found matching pattern '$VMNamePattern'. Exiting." -Level INFO -Color Yellow

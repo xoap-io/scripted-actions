@@ -5,7 +5,7 @@
 .DESCRIPTION
   This script creates and manages Azure DNS Security Policies with comprehensive domain filtering,
   security rules, virtual network links, and diagnostic logging. It provides idempotent operations
-  to ensure consistent deployments.
+  to ensure consistent deployments. Existing diagnostic settings of the policy are never removed.
 
 .PARAMETER Name
   The name of the DNS Security Policy. Must be 2-64 characters, alphanumeric with hyphens.
@@ -253,24 +253,43 @@ begin {
     }
   }
 
+  # Sends the DnsResponse log to the workspace. It never removes a setting, and it changes only the
+  # setting with the name that this script uses.
   function Set-DiagnosticSettings {
     param($TargetResourceId,$LogAnalyticsWorkspaceResourceId,$NamePrefix)
     try {
       $diagName = "$NamePrefix-diagnostics"
-      $existing = Get-AzDiagnosticSetting -ResourceId $TargetResourceId -ErrorAction SilentlyContinue
-      if ($existing) {
-        # Replace/ensure DnsResponse category is enabled to the LA workspace
-        Remove-AzDiagnosticSetting -Name $existing.Name -ResourceId $TargetResourceId -ErrorAction SilentlyContinue
+      $existing = @(Get-AzDiagnosticSetting -ResourceId $TargetResourceId -ErrorAction Stop)
+
+      # Azure refuses a second setting that sends the same log to the same workspace
+      $active = $existing | Where-Object {
+        $_.WorkspaceId -eq $LogAnalyticsWorkspaceResourceId -and
+        ($_.Log | Where-Object { $_.Enabled -and ($_.Category -eq 'DnsResponse' -or $_.CategoryGroup -eq 'allLogs') })
+      } | Select-Object -First 1
+      if ($active) {
+        Write-Verbose "Diagnostic setting '$($active.Name)' already sends the log to this workspace"
+        return
       }
-      New-AzDiagnosticSetting `
-        -Name $diagName `
-        -ResourceId $TargetResourceId `
-        -WorkspaceResourceId $LogAnalyticsWorkspaceResourceId `
-        -Category "DnsResponse" `
-        -Enabled:$true | Out-Null
+
+      $settings = @{
+        Name        = $diagName
+        ResourceId  = $TargetResourceId
+        WorkspaceId = $LogAnalyticsWorkspaceResourceId
+        Log         = @(New-AzDiagnosticSettingLogSettingsObject -Enabled $true -Category 'DnsResponse')
+      }
+      # The cmdlet replaces a setting with this name, so keep its other logs and destinations
+      $own = $existing | Where-Object { $_.Name -eq $diagName } | Select-Object -First 1
+      if ($own) {
+        $settings['Log'] += @($own.Log | Where-Object { $_ -and $_.Category -ne 'DnsResponse' })
+        if ($own.Metric) { $settings['Metric'] = @($own.Metric) }
+        foreach ($property in 'StorageAccountId','EventHubAuthorizationRuleId','EventHubName','MarketplacePartnerId','ServiceBusRuleId','LogAnalyticsDestinationType') {
+          if ($own.$property) { $settings[$property] = $own.$property }
+        }
+      }
+      $null = New-AzDiagnosticSetting @settings -ErrorAction Stop
       Write-Verbose "Configured diagnostic settings for $TargetResourceId"
     } catch {
-      Write-Warning "Failed to configure diagnostic settings: $($_.Exception.Message)"
+      throw "Failed to configure diagnostic settings: $($_.Exception.Message)"
     }
   }
 }

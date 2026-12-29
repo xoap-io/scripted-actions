@@ -84,8 +84,8 @@ $cred = Get-Credential
 # Install PowerCLI if not already installed
 Install-Module -Name VMware.PowerCLI -Scope CurrentUser
 
-# Set PowerCLI configuration (ignore certificate warnings for lab)
-Set-PowerCLIConfiguration -InvalidCertificateAction Ignore -Confirm:$false
+# Lab only: accept a self-signed certificate in this session
+Set-PowerCLIConfiguration -InvalidCertificateAction Ignore -Scope Session -Confirm:$false
 
 # Connect to vCenter
 Connect-VIServer -Server vcenter.domain.com `

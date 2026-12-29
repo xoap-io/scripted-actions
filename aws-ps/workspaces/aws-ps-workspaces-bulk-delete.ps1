@@ -5,6 +5,7 @@
 .DESCRIPTION
     This script terminates multiple AWS WorkSpaces in bulk using the Remove-WKSWorkspace and Get-WKSWorkspace cmdlets from AWS.Tools.WorkSpaces.
     Input can be provided as a CSV file, an array of WorkSpace IDs, or filter criteria (DirectoryId, UserNamePattern, State).
+    All WorkSpaces of a directory are deleted only with -AllWorkSpaces.
 
 .PARAMETER CsvFilePath
     Path to a CSV file containing WorkSpace IDs to delete (column: WorkspaceId).
@@ -13,10 +14,14 @@
     Array of WorkSpace IDs to delete.
 
 .PARAMETER DirectoryId
-    Directory ID to filter WorkSpaces for deletion.
+    Directory ID to filter WorkSpaces for deletion. Needs -UserNamePattern or -AllWorkSpaces.
 
 .PARAMETER UserNamePattern
-    Wildcard pattern to filter WorkSpaces by user name.
+    Wildcard pattern to filter WorkSpaces by user name, for example test*. The pattern must contain
+    at least one letter or digit outside of [...]. Empty values, * and [a-z]* are refused.
+
+.PARAMETER AllWorkSpaces
+    Delete all WorkSpaces of the directory. Cannot be combined with -UserNamePattern.
 
 .PARAMETER State
     Filter WorkSpaces by state before deletion.
@@ -32,6 +37,9 @@
 
 .EXAMPLE
     .\aws-ps-workspaces-bulk-delete.ps1 -WorkspaceIds ws-abc12345,ws-def67890 -Force
+
+.EXAMPLE
+    .\aws-ps-workspaces-bulk-delete.ps1 -DirectoryId d-1234567890 -UserNamePattern "test*" -WhatIf
 
 .NOTES
     This PowerShell script was developed and optimized for the usage with the XOAP Scripted Actions module.
@@ -66,6 +74,9 @@ param(
     [Parameter(ParameterSetName = 'Filter', HelpMessage = "Wildcard pattern to filter WorkSpaces by user name.")]
     [string]$UserNamePattern,
 
+    [Parameter(ParameterSetName = 'Filter', HelpMessage = "Delete all WorkSpaces of the directory.")]
+    [switch]$AllWorkSpaces,
+
     [Parameter(ParameterSetName = 'Filter', HelpMessage = "Filter WorkSpaces by state before deletion.")]
     [ValidateSet('PENDING','AVAILABLE','IMPAIRED','UNHEALTHY','REBOOTING','STARTING','REBUILDING','RESTORING','MAINTENANCE','ADMIN_MAINTENANCE','TERMINATING','TERMINATED','SUSPENDED','UPDATING','STOPPING','STOPPED','ERROR')]
     [string]$State,
@@ -89,6 +100,19 @@ try {
     } elseif ($WorkspaceIds) {
         $workspacesToDelete = $WorkspaceIds
     } else {
+        # An empty variable must never select the whole directory
+        if ($PSBoundParameters.ContainsKey('UserNamePattern')) {
+            if ($AllWorkSpaces) { throw "Use either -UserNamePattern or -AllWorkSpaces." }
+            if ([string]::IsNullOrWhiteSpace($UserNamePattern)) { throw "-UserNamePattern is empty. Nothing was deleted." }
+            # Without wildcards and [...] groups, a letter or digit must be left. Invisible characters do not count,
+            # because PowerShell 7 ignores them: such a pattern would select every user.
+            $literal = $UserNamePattern -replace '`.' -replace '\[.[^\]]*\]' -replace '[^\p{L}\p{N}]'
+            if ([string]::Compare($literal, '', [StringComparison]::InvariantCulture) -eq 0) { throw "-UserNamePattern '$UserNamePattern' can select every user, because it contains no letter or digit outside of [...]. To delete all WorkSpaces of the directory, use -AllWorkSpaces." }
+        }
+        elseif (-not $AllWorkSpaces) {
+            throw "Use -UserNamePattern to select WorkSpaces, or -AllWorkSpaces for all WorkSpaces of the directory."
+        }
+
         # Filter-based selection
         Write-Host "Finding WorkSpaces matching criteria..." -ForegroundColor Cyan
         $params = @{}
