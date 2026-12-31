@@ -31,7 +31,7 @@
     Name of the virtual machine to create.
 
 .PARAMETER VmImageName
-    Name of the registered Azure Local VM image to deploy from.
+    Name of the registered Azure Local VM image to deploy from. Windows images only.
 
 .PARAMETER LogicalNetworkName
     Name of the existing logical network to attach the VM to. Defaults to
@@ -194,6 +194,10 @@ try {
         throw "Image '$VmImageName' not found in resource group '$ResourceGroupName'. Available images: $available"
     }
     Write-Host "Found image '$VmImageName' (OS: $($image.OsType))" -ForegroundColor Cyan
+    # The VM is created with Windows settings, so stop before anything is created for another OS
+    if ($image.OsType -and "$($image.OsType)" -ne 'Windows') {
+        throw "Image '$VmImageName' is a $($image.OsType) image. This script deploys Windows images only."
+    }
 
     # 2) Resolve the logical network
     $lnet = Get-AzStackHCIVMLogicalNetwork -ResourceGroupName $ResourceGroupName -Name $LogicalNetworkName -ErrorAction SilentlyContinue
